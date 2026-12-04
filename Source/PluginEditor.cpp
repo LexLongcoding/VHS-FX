@@ -292,7 +292,7 @@ void MainPanel::paintStatic (Graphics& g)
     };
     section ("FORMAT",      422, 196, 180);
     section ("SPEED",       422, 274, 180);
-    section ("GENERATIONS", 618, 196, 176);
+    section ("GENERATIONS", 618, 186, 176);   // sits above the LED ring numerals
     section ("RECORDING",   812, 196, 210);
     section ("TAPE",        422, 372, 192);
     section ("TRANSPORT",   622, 372, 400);
