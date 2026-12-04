@@ -56,6 +56,16 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
+    // ---- user presets (message thread) ----------------------------------
+    static juce::File getUserPresetDirectory();
+    juce::StringArray getUserPresetNames() const;
+    bool saveUserPreset (const juce::String& name);
+    bool loadUserPreset (const juce::String& name);
+    bool deleteUserPreset (const juce::String& name);
+    bool userPresetExists (const juce::String& name) const;
+    juce::String getCurrentPresetName() const { return currentPresetName; }
+    bool isCurrentPresetUser() const noexcept { return currentPresetIsUser; }
+
     // ---- read by the UI (message thread) -------------------------------
     float getLevel (int ch) const noexcept { return ch == 0 ? meterL.load() : meterR.load(); }
     float getActivity() const noexcept     { return activity.load(); }
@@ -73,6 +83,8 @@ private:
     int maxBlock = 512;
     double sr = 44100.0;
     int currentProgram = 0;
+    juce::String currentPresetName;
+    bool currentPresetIsUser = false;
 
     struct Raw
     {

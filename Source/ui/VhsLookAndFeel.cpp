@@ -14,7 +14,47 @@ VhsLookAndFeel::VhsLookAndFeel()
     setColour (PopupMenu::highlightedBackgroundColourId, ui::col::orange);
     setColour (PopupMenu::highlightedTextColourId, Colours::black);
     setColour (Slider::textBoxOutlineColourId, Colours::transparentBlack);
+
+    // VCR-key text buttons (SAVE / DEL / dialog buttons)
+    setColour (TextButton::textColourOffId, Colour (0xff1b1c20));
+    setColour (TextButton::textColourOnId, Colour (0xff1b1c20));
+
+    // save / delete dialogs
+    setColour (AlertWindow::backgroundColourId, Colour (0xff1c1d22));
+    setColour (AlertWindow::textColourId, ui::col::label);
+    setColour (AlertWindow::outlineColourId, ui::col::silver.withAlpha (0.5f));
+    setColour (TextEditor::backgroundColourId, ui::col::vfdBg);
+    setColour (TextEditor::textColourId, ui::col::vfd);
+    setColour (TextEditor::highlightColourId, ui::col::vfd.withAlpha (0.3f));
+    setColour (TextEditor::highlightedTextColourId, ui::col::vfd);
+    setColour (TextEditor::outlineColourId, ui::col::silver.withAlpha (0.4f));
+    setColour (TextEditor::focusedOutlineColourId, ui::col::vfd);
+    setColour (CaretComponent::caretColourId, ui::col::vfd);
 }
+
+void VhsLookAndFeel::drawButtonBackground (Graphics& g, Button& b, const Colour&, bool over, bool down)
+{
+    auto r = b.getLocalBounds().toFloat().reduced (0.5f);
+    r.removeFromBottom (3.0f);
+    g.setColour (Colours::black.withAlpha (0.7f));
+    g.fillRoundedRectangle (r.translated (0.0f, 3.0f), 3.0f);
+    if (down) r.translate (0.0f, 2.0f);
+
+    const float bright = b.isEnabled() ? (over ? 1.06f : 1.0f) : 0.6f;
+    ColourGradient body (Colour (0xffe1e4e8).withMultipliedBrightness (bright), r.getX(), r.getY(),
+                         Colour (0xff9ea2aa).withMultipliedBrightness (bright), r.getX(), r.getBottom(), false);
+    g.setGradientFill (body);
+    g.fillRoundedRectangle (r, 3.0f);
+    g.setColour (Colours::white.withAlpha (down ? 0.15f : 0.5f));
+    g.drawHorizontalLine ((int) r.getY() + 1, r.getX() + 3.0f, r.getRight() - 3.0f);
+    g.setColour (Colours::black.withAlpha (0.6f));
+    g.drawRoundedRectangle (r, 3.0f, 1.0f);
+}
+
+Font VhsLookAndFeel::getTextButtonFont (TextButton&, int h) { return ui::font (jmin (13.0f, (float) h * 0.5f)).withExtraKerningFactor (0.06f); }
+Font VhsLookAndFeel::getAlertWindowTitleFont()            { return ui::font (15.0f).withExtraKerningFactor (0.12f); }
+Font VhsLookAndFeel::getAlertWindowMessageFont()          { return ui::font (13.0f, false); }
+Font VhsLookAndFeel::getAlertWindowFont()                 { return ui::font (13.0f, false); }
 
 void VhsLookAndFeel::setAccent (Slider& s, Colour c)
 {

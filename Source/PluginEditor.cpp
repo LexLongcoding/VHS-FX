@@ -33,23 +33,28 @@ MainPanel::MainPanel (VhsFxAudioProcessor& p)
     addAndMakeVisible (speedKeys);
 
     // ---- presets ------------------------------------------------------------
-    for (int i = 0; i < proc.getNumPrograms(); ++i)
-        presetBox.addItem (proc.getProgramName (i), i + 1);
-    presetBox.setSelectedId (proc.getCurrentProgram() + 1, dontSendNotification);
-    presetBox.onChange = [this] { if (presetBox.getSelectedId() > 0) selectPreset (presetBox.getSelectedId() - 1); };
+    presetBox.onChange = [this]
+    {
+        const int id = presetBox.getSelectedId();
+        if (id > kUserIdBase)                     loadUserPreset (userPresets[id - kUserIdBase - 1]);
+        else if (id > 0)                          selectPreset (id - 1);
+    };
     addAndMakeVisible (presetBox);
 
-    auto step = [this] (int delta)
-    {
-        const int n = proc.getNumPrograms();
-        const int cur = jmax (0, presetBox.getSelectedId() - 1);
-        selectPreset ((cur + delta + n) % n);
-    };
-    prevButton.onClick = [step] { step (-1); };
-    nextButton.onClick = [step] { step (+1); };
+    prevButton.onClick = [this] { stepPreset (-1); };
+    nextButton.onClick = [this] { stepPreset (+1); };
     addAndMakeVisible (prevButton);
     addAndMakeVisible (nextButton);
-    vfd.setPresetName (proc.getProgramName (proc.getCurrentProgram()));
+
+    saveButton.setTooltip ("Save the current settings as a user preset");
+    saveButton.onClick = [this] { showSaveDialog(); };
+    deleteButton.setTooltip ("Delete the selected user preset");
+    deleteButton.onClick = [this] { confirmDelete(); };
+    addAndMakeVisible (saveButton);
+    addAndMakeVisible (deleteButton);
+
+    rebuildPresetMenu();
+    vfd.setPresetName (proc.getCurrentPresetName());
 
     // ---- generations -----------------------------------------------------
     genKnob.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
@@ -82,7 +87,7 @@ MainPanel::MainPanel (VhsFxAudioProcessor& p)
     addKnob (ParamID::headSwitch, "Head Switch", ui::col::magenta, { 422, 512, 100, 100 });
     addKnob (ParamID::crosstalk,  "Crosstalk",   ui::col::magenta, { 522, 512, 100, 100 });
     addKnob (ParamID::width,      "Width",       ui::col::magenta, { 622, 512, 100, 100 });
-    addKnob (ParamID::mix,        "Wet / Dry",   ui::col::purple,  { 822, 512, 100, 100 });
+    addKnob (ParamID::mix,        "Dry / Wet",   ui::col::purple,  { 822, 512, 100, 100 });
     addKnob (ParamID::output,     "Output",      ui::col::purple,  { 922, 512, 100, 100 });
 
     renderBackground();
@@ -118,8 +123,135 @@ void MainPanel::addKnob (const char* id, const String& label, Colour accent, Rec
 void MainPanel::selectPreset (int index)
 {
     proc.setCurrentProgram (index);
-    presetBox.setSelectedId (index + 1, dontSendNotification);
-    vfd.setPresetName (proc.getProgramName (index));
+    rebuildPresetMenu();
+    vfd.setPresetName (proc.getCurrentPresetName());
+}
+
+void MainPanel::loadUserPreset (const String& name)
+{
+    if (! proc.loadUserPreset (name))
+    {
+        vfd.showMessage ("LOAD FAILED");
+        rebuildPresetMenu();
+        return;
+    }
+    rebuildPresetMenu();
+    vfd.setPresetName (proc.getCurrentPresetName());
+}
+
+/** FACTORY section (ids 1..N), then USER section (ids kUserIdBase+1..), selection follows the processor. */
+void MainPanel::rebuildPresetMenu()
+{
+    userPresets = proc.getUserPresetNames();
+
+    presetBox.clear (dontSendNotification);
+    presetBox.addSectionHeading ("FACTORY");
+    for (int i = 0; i < proc.getNumPrograms(); ++i)
+        presetBox.addItem (proc.getProgramName (i), i + 1);
+
+    if (! userPresets.isEmpty())
+    {
+        presetBox.addSeparator();
+        presetBox.addSectionHeading ("USER");
+        for (int i = 0; i < userPresets.size(); ++i)
+            presetBox.addItem (userPresets[i], kUserIdBase + 1 + i);
+    }
+
+    const auto current = proc.getCurrentPresetName();
+    int selectedId = 0;
+    if (proc.isCurrentPresetUser())
+    {
+        const int idx = userPresets.indexOf (current);
+        if (idx >= 0) selectedId = kUserIdBase + 1 + idx;
+    }
+    else
+    {
+        selectedId = proc.getCurrentProgram() + 1;
+    }
+
+    if (selectedId > 0) presetBox.setSelectedId (selectedId, dontSendNotification);
+    else                presetBox.setText (current, dontSendNotification);   // e.g. a deleted user preset
+
+    deleteButton.setEnabled (proc.isCurrentPresetUser() && userPresets.contains (current));
+}
+
+void MainPanel::stepPreset (int delta)
+{
+    Array<int> ids;
+    for (int i = 0; i < presetBox.getNumItems(); ++i)
+        ids.add (presetBox.getItemId (i));
+    if (ids.isEmpty()) return;
+
+    const int pos  = jmax (0, ids.indexOf (presetBox.getSelectedId()));
+    const int next = ids[(pos + delta + ids.size()) % ids.size()];
+    presetBox.setSelectedId (next, sendNotificationSync);
+}
+
+void MainPanel::showSaveDialog()
+{
+    const auto initial = proc.isCurrentPresetUser() ? proc.getCurrentPresetName() : String ("My Tape");
+    showDialog ("SAVE PRESET", "Name this preset:", "Save", true, initial, [this] (const String& entered)
+    {
+        const auto name = File::createLegalFileName (entered.trim());
+        if (name.isEmpty()) return;
+
+        auto doSave = [this, name]
+        {
+            if (proc.saveUserPreset (name))
+            {
+                rebuildPresetMenu();
+                vfd.setPresetName (name);
+                vfd.showMessage ("SAVED");
+            }
+            else vfd.showMessage ("SAVE FAILED");
+        };
+
+        if (proc.userPresetExists (name) && ! (proc.isCurrentPresetUser() && proc.getCurrentPresetName() == name))
+            showDialog ("OVERWRITE?", "A preset called \"" + name + "\" already exists. Replace it?", "Replace",
+                        false, {}, [doSave] (const String&) { doSave(); });
+        else
+            doSave();
+    });
+}
+
+void MainPanel::confirmDelete()
+{
+    if (! proc.isCurrentPresetUser()) return;
+    const auto name = proc.getCurrentPresetName();
+    showDialog ("DELETE PRESET", "Delete \"" + name + "\"? This can't be undone.", "Delete", false, {},
+                [this, name] (const String&)
+                {
+                    if (proc.deleteUserPreset (name)) vfd.showMessage ("DELETED");
+                    rebuildPresetMenu();
+                });
+}
+
+void MainPanel::showDialog (const String& title, const String& message, const String& okText,
+                            bool withNameField, const String& initialName,
+                            std::function<void (const String&)> onOk)
+{
+    // Shown inside the plugin window (not as a desktop window) so it never hides behind the host.
+    auto* w = new AlertWindow (title, message, MessageBoxIconType::NoIcon);
+    if (withNameField)
+        w->addTextEditor ("name", initialName, {});
+    w->addButton (okText, 1, KeyPress (KeyPress::returnKey));
+    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+
+    addAndMakeVisible (w);
+    w->setCentrePosition (getLocalBounds().getCentre());
+    if (withNameField)
+        if (auto* ed = w->getTextEditor ("name"))
+        {
+            ed->selectAll();
+            ed->grabKeyboardFocus();
+        }
+
+    SafePointer<MainPanel> safe (this);
+    w->enterModalState (true, ModalCallbackFunction::create ([safe, w, withNameField, onOk] (int result)
+    {
+        if (safe == nullptr || result != 1) return;
+        onOk (withNameField ? w->getTextEditorContents ("name") : String());
+    }), true);
 }
 
 void MainPanel::resized()
@@ -128,8 +260,10 @@ void MainPanel::resized()
     vfd.setBounds (422, 16, 600, 116);
 
     prevButton.setBounds (424, 158, 24, 24);
-    presetBox.setBounds (456, 156, 532, 28);
-    nextButton.setBounds (996, 158, 24, 24);
+    presetBox.setBounds (456, 156, 410, 28);
+    nextButton.setBounds (872, 158, 24, 24);
+    saveButton.setBounds (904, 156, 60, 28);
+    deleteButton.setBounds (968, 156, 54, 28);
 
     formatKeys.setBounds (422, 216, 180, 48);
     speedKeys.setBounds (422, 292, 180, 40);

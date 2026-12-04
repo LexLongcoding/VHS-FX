@@ -33,6 +33,16 @@ private:
     void renderBackground();
     void paintStatic (juce::Graphics&);
     void selectPreset (int index);
+    void loadUserPreset (const juce::String& name);
+    void rebuildPresetMenu();
+    void stepPreset (int delta);
+    void showSaveDialog();
+    void confirmDelete();
+    void showDialog (const juce::String& title, const juce::String& message, const juce::String& okText,
+                     bool withNameField, const juce::String& initialName,
+                     std::function<void (const juce::String&)> onOk);
+
+    static constexpr int kUserIdBase = 1000;
 
     VhsFxAudioProcessor& proc;
     VhsLookAndFeel lnf;
@@ -43,6 +53,9 @@ private:
     juce::ComboBox presetBox;
     juce::ArrowButton prevButton { "prev", 0.5f, juce::Colour (0xff6ff7e6) },
                       nextButton { "next", 0.0f, juce::Colour (0xff6ff7e6) };
+
+    juce::TextButton saveButton { "SAVE" }, deleteButton { "DEL" };
+    juce::StringArray userPresets;
 
     juce::Slider genKnob;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> genAttachment;

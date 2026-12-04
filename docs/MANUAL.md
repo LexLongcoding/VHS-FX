@@ -70,7 +70,7 @@ If you just want to try it out, the build also makes a standalone app in `build/
 3. Press play. The cassette starts spinning and the display shows **PLAY**.
 4. Turn the big **GENERATIONS** knob up one step at a time and listen. With each dub the top end gets darker, the hiss rises and the pitch wanders more.
 5. Press **HI-FI** to hear the cleaner Hi-Fi format, then **LINEAR** to go back.
-6. Turn **WET / DRY** down if you want to blend the effect with the original.
+6. Turn **DRY / WET** down if you want to blend the effect with the original.
 
 ---
 
@@ -83,7 +83,7 @@ If you just want to try it out, the build also makes a standalone app in `build/
 │ LOSS                   │  │ HI-FI LIN  │    0 3     │ L ▮▮▮▮▮▮▮▯▯▯       │  │
 │ [T-120 HQ]             │  │ SP LP EP   │  TRACKING  │ R ▮▮▮▮▮▮▯▯▯▯       │  │
 │                        │  └────────────────────────────────────────────┘  │
-│ ═════ stripes ═════╲   │   ◀ [ PRESET NAME                        ▼ ] ▶   │
+│ ═════ stripes ═════╲   │   ◀ [ PRESET NAME              ▼ ] ▶ [SAVE][DEL] │
 │ RECORDING TIME      ╲  │                                                  │
 │ ┌───────────────┐    ╲ │  FORMAT        GENERATIONS        RECORDING      │
 │ │REC│SP │LP │EP │      │  [HI-FI][LIN]     ( big     )   (SAT)  (NOISE)   │
@@ -177,7 +177,7 @@ Wow and Flutter in Hi-Fi mode work at only 8% of their Linear strength, because 
 
 | Knob | Default | What it does |
 |---|---|---|
-| **WET / DRY** | 100% | Blends the processed sound with the original. The original is delayed to stay in time with the processed sound, so blending doesn't cause phasey comb filtering. |
+| **DRY / WET** | 100% | Blends the original with the processed sound: 0% is fully dry (the original only) and 100% is fully wet (processed only). The original is delayed to stay in time with the processed sound, so blending doesn't cause phasey comb filtering. |
 | **OUTPUT** | 0 dB | Final level, from −24 to +12 dB. The level stays fairly steady across generations, but heavy Saturation can change loudness. |
 
 ---
@@ -211,7 +211,7 @@ Wow and Flutter in Hi-Fi mode work at only 8% of their Linear strength, because 
 
 ## 7. Presets
 
-Choose them from the preset menu, or step through with the ◀ ▶ arrows.
+Choose them from the preset menu, or step through with the ◀ ▶ arrows. The menu has two sections: **FACTORY** (the presets below) and **USER** (your own saved presets). The name of the current preset appears on the bottom line of the display.
 
 | Preset | Format | Speed | Gen | Character |
 |---|---|---|---|---|
@@ -228,14 +228,32 @@ Choose them from the preset menu, or step through with the ◀ ▶ arrows.
 | **Studio Hi-Fi** | Hi-Fi | SP | 1 | Subtle character with a 70% wet mix, for parallel use on a bus |
 | **Hi-Fi Dub Chain** | Hi-Fi | LP | 6 | Hi-Fi copied several times: the breathing noise floor and buzz pile up |
 
-> Picking a preset changes every control. To keep your own settings, save them in your DAW: they're stored with your project, or you can use your DAW's own preset save.
+> Picking a preset changes every control.
+
+### Saving your own presets
+1. Set the controls the way you like.
+2. Click **SAVE** (to the right of the preset menu), type a name and press **Save** (or Enter).
+3. Your preset appears in the **USER** section of the menu, and its name shows on the display.
+
+- **Update a preset:** load it, make changes and click **SAVE** again, keeping the same name.
+- **Name already taken:** VHS FX asks before replacing another preset of that name.
+- **Delete:** load the user preset and click **DEL**. (DEL only works on user presets; factory presets can't be deleted.)
+- Your DAW project also remembers the settings and the preset name, even if you never saved a preset.
+
+User presets are stored as small `.vhsfx` files, so you can back them up, copy them to another computer or share them:
+
+| System | Preset folder |
+|---|---|
+| Windows | `%APPDATA%\VHS FX\Presets` |
+| macOS | `~/Library/Application Support/VHS FX/Presets` |
+| Linux | `~/.config/VHS FX/Presets` |
 
 ---
 
 ## 8. Recipes
 
 **Lo-fi drum bus**
-Linear, SP, Generations 2–3, Saturation 45%, Tape Noise 20%, Wow 5%, Flutter 10%, Wet/Dry 60%.
+Linear, SP, Generations 2–3, Saturation 45%, Tape Noise 20%, Wow 5%, Flutter 10%, Dry/Wet 60%.
 This keeps the punch but softens cymbals and adds glue.
 
 **Dreamy pad wobble**
@@ -247,7 +265,7 @@ Linear, EP, Generations 6, Tape Noise 35%, Hiss Tone 35%, Width 0% (mono), Track
 Good for intros, interludes and "found tape" moments.
 
 **Polished 80s master sheen**
-Hi-Fi, SP, Generations 1, Saturation 30%, Tape Noise 10%, Head Switch 10%, Wet/Dry 50–70%.
+Hi-Fi, SP, Generations 1, Saturation 30%, Tape Noise 10%, Head Switch 10%, Dry/Wet 50–70%.
 Subtle enough for a whole mix.
 
 **Broken tape transition**

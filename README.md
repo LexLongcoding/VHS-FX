@@ -50,11 +50,11 @@ This renders WAV files for every mode and generation count, does NaN/stability s
 | Tape | Hiss Tone, Bandwidth | How dark or bright the hiss is; scales the format's frequency band from half to double |
 | Transport | Wow, Flutter, Dropouts, Tracking | Speed instability and random tape faults |
 | Playback | Head Switch, Crosstalk, Width | Field-rate head buzz (59.94 Hz), leakage between L and R, stereo width (0 = mono) |
-| Output | Wet/Dry, Output | The dry signal is delayed to stay in time with the wet signal, so mixing them doesn't comb-filter |
+| Output | Dry/Wet, Output | The dry signal is delayed to stay in time with the wet signal, so mixing them doesn't comb-filter |
 
 Double-click any knob to reset it. While you drag a knob, the VFD shows its value.
 
-**Presets:** First Generation VHS, Home Video, 5th Generation Dub, Dubbing - 10th Gen, Worn Rental Tape, Tracking Problems, Extended Play Recording, Mono Linear Track, 1989 Music Video, VHS Hi-Fi Master, Studio Hi-Fi, Hi-Fi Dub Chain.
+**Presets:** click **SAVE** to store your own settings as a user preset (DEL removes it); they appear in the USER section of the menu. Factory presets: First Generation VHS, Home Video, 5th Generation Dub, Dubbing - 10th Gen, Worn Rental Tape, Tracking Problems, Extended Play Recording, Mono Linear Track, 1989 Music Video, VHS Hi-Fi Master, Studio Hi-Fi, Hi-Fi Dub Chain.
 
 ---
 

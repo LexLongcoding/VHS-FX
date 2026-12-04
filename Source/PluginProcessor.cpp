@@ -48,7 +48,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout VhsFxAudioProcessor::createL
         juce::AudioParameterFloatAttributes().withStringFromValueFunction (
             [] (float v, int) { return v < 0.005f ? juce::String ("Mono") : juce::String (juce::roundToInt (v * 100.0f)) + "%"; })));
 
-    layout.add (pct (ParamID::mix, "Wet/Dry", 1.0f));
+    layout.add (pct (ParamID::mix, "Dry/Wet", 1.0f));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamID::output, 1 }, "Output", juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
@@ -80,6 +80,7 @@ VhsFxAudioProcessor::VhsFxAudioProcessor()
     raw.width       = apvts.getRawParameterValue (ParamID::width);
     raw.mix         = apvts.getRawParameterValue (ParamID::mix);
     raw.output      = apvts.getRawParameterValue (ParamID::output);
+    currentPresetName = presets::list[0].name;
 }
 
 bool VhsFxAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -206,6 +207,8 @@ void VhsFxAudioProcessor::setCurrentProgram (int index)
 {
     if (! juce::isPositiveAndBelow (index, presets::count)) return;
     currentProgram = index;
+    currentPresetName = presets::list[index].name;
+    currentPresetIsUser = false;
     const auto& p = presets::list[index];
 
     auto set = [this] (const char* id, float value)
@@ -236,6 +239,8 @@ void VhsFxAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("program", currentProgram, nullptr);
+    state.setProperty ("presetName", currentPresetName, nullptr);
+    state.setProperty ("presetIsUser", currentPresetIsUser, nullptr);
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -247,8 +252,92 @@ void VhsFxAudioProcessor::setStateInformation (const void* data, int sizeInBytes
         {
             auto tree = juce::ValueTree::fromXml (*xml);
             currentProgram = juce::jlimit (0, presets::count - 1, (int) tree.getProperty ("program", 0));
+            currentPresetName = tree.getProperty ("presetName", presets::list[currentProgram].name).toString();
+            currentPresetIsUser = (bool) tree.getProperty ("presetIsUser", false);
             apvts.replaceState (tree);
         }
+}
+
+//==============================================================================
+// User presets: one XML file per preset (same format as the plugin state).
+//   Windows: %APPDATA%\VHS FX\Presets
+//   macOS:   ~/Library/Application Support/VHS FX/Presets
+//   Linux:   ~/.config/VHS FX/Presets
+namespace { const juce::String presetExt (".vhsfx"); }
+
+juce::File VhsFxAudioProcessor::getUserPresetDirectory()
+{
+    auto base = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+   #if JUCE_MAC
+    base = base.getChildFile ("Application Support");
+   #endif
+    return base.getChildFile ("VHS FX").getChildFile ("Presets");
+}
+
+juce::StringArray VhsFxAudioProcessor::getUserPresetNames() const
+{
+    juce::StringArray names;
+    for (const auto& f : getUserPresetDirectory().findChildFiles (juce::File::findFiles, false, "*" + presetExt))
+        names.add (f.getFileNameWithoutExtension());
+    names.sortNatural();
+    return names;
+}
+
+bool VhsFxAudioProcessor::userPresetExists (const juce::String& name) const
+{
+    return getUserPresetDirectory().getChildFile (juce::File::createLegalFileName (name) + presetExt).existsAsFile();
+}
+
+bool VhsFxAudioProcessor::saveUserPreset (const juce::String& rawName)
+{
+    const auto name = juce::File::createLegalFileName (rawName.trim());
+    if (name.isEmpty()) return false;
+
+    auto dir = getUserPresetDirectory();
+    if (! dir.isDirectory() && ! dir.createDirectory()) return false;
+
+    auto state = apvts.copyState();
+    state.setProperty ("presetName", name, nullptr);
+    auto xml = state.createXml();
+    if (xml == nullptr || ! xml->writeTo (dir.getChildFile (name + presetExt))) return false;
+
+    currentPresetName = name;
+    currentPresetIsUser = true;
+    return true;
+}
+
+bool VhsFxAudioProcessor::loadUserPreset (const juce::String& name)
+{
+    const auto file = getUserPresetDirectory().getChildFile (juce::File::createLegalFileName (name) + presetExt);
+    auto xml = juce::XmlDocument::parse (file);
+    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return false;
+
+    auto tree = juce::ValueTree::fromXml (*xml);
+    tree.removeProperty ("program", nullptr);
+    tree.removeProperty ("presetName", nullptr);
+    tree.removeProperty ("presetIsUser", nullptr);
+
+    // apply parameter by parameter so the host sees the changes (automation / undo)
+    for (int i = 0; i < tree.getNumChildren(); ++i)
+    {
+        const auto child = tree.getChild (i);
+        const auto id = child.getProperty ("id").toString();
+        if (auto* param = apvts.getParameter (id))
+            param->setValueNotifyingHost (param->convertTo0to1 ((float) child.getProperty ("value", 0.0)));
+    }
+
+    currentPresetName = name;
+    currentPresetIsUser = true;
+    return true;
+}
+
+bool VhsFxAudioProcessor::deleteUserPreset (const juce::String& name)
+{
+    const auto file = getUserPresetDirectory().getChildFile (juce::File::createLegalFileName (name) + presetExt);
+    const bool ok = file.existsAsFile() && file.deleteFile();
+    if (ok && currentPresetIsUser && currentPresetName == name)
+        currentPresetIsUser = false;
+    return ok;
 }
 
 juce::AudioProcessorEditor* VhsFxAudioProcessor::createEditor() { return new VhsFxAudioProcessorEditor (*this); }
