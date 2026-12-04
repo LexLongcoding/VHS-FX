@@ -100,13 +100,70 @@ void VhsFxAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     oversampler = std::make_unique<juce::dsp::Oversampling<float>> (
         2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, false);
     oversampler->initProcessing ((size_t) maxBlock);
-    setLatencySamples (juce::roundToInt (oversampler->getLatencyInSamples()));
+    // room for the largest possible latency (10 generations) plus margin
+    const int maxLatency = juce::roundToInt (oversampler->getLatencyInSamples())
+                         + (int) std::ceil (vhs::TapeStage::kBaseDelaySec * vhs::kMaxGenerations * sampleRate) + 64;
+    bypassHistory.setSize (2, maxLatency + juce::jmax (maxBlock, 4096) * 2, false, true, false);
+    bypassWrite = 0;
 
     work.setSize (2, maxBlock, false, true, false);
 
     pullParams();
     engine.setParams (params);
     engine.prepare (sampleRate * 2.0);
+
+    wantedLatency.store (computeLatency());
+    setLatencySamples (wantedLatency.load());
+}
+
+int VhsFxAudioProcessor::computeLatency() const
+{
+    const int gens = juce::jlimit (1, vhs::kMaxGenerations, juce::roundToInt (raw.generations->load()));
+    const double osLatency = oversampler != nullptr ? (double) oversampler->getLatencyInSamples() : 0.0;
+    return juce::roundToInt (osLatency + gens * vhs::TapeStage::kBaseDelaySec * sr);
+}
+
+void VhsFxAudioProcessor::handleAsyncUpdate()
+{
+    const int l = wantedLatency.load();
+    if (l != getLatencySamples())
+        setLatencySamples (l);
+}
+
+void VhsFxAudioProcessor::pushBypassHistory (const juce::AudioBuffer<float>& buffer, int numIn, int n)
+{
+    const int size = bypassHistory.getNumSamples();
+    if (size == 0 || numIn == 0) return;
+    for (int c = 0; c < 2; ++c)
+    {
+        const float* src = buffer.getReadPointer (juce::jmin (c, numIn - 1));
+        float* dst = bypassHistory.getWritePointer (c);
+        int w = bypassWrite;
+        for (int i = 0; i < n; ++i) { dst[w] = src[i]; if (++w == size) w = 0; }
+    }
+    bypassWrite = (bypassWrite + n) % size;
+}
+
+void VhsFxAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    const int numIn = getTotalNumInputChannels(), numOut = getTotalNumOutputChannels();
+    const int n = buffer.getNumSamples();
+    const int size = bypassHistory.getNumSamples();
+    if (n == 0 || numIn == 0 || size == 0) return;
+    if (n + getLatencySamples() > size) return;   // absurdly large host block: plain pass-through
+
+    const int startWrite = bypassWrite;
+    pushBypassHistory (buffer, numIn, n);
+
+    // output = input delayed by the reported latency, so bypass doesn't jump in time
+    const int latency = juce::jmax (0, getLatencySamples());
+    for (int c = 0; c < numOut; ++c)
+    {
+        const float* hist = bypassHistory.getReadPointer (juce::jmin (c, 1));
+        float* out = buffer.getWritePointer (c);
+        int r = ((startWrite - latency) % size + size) % size;
+        for (int i = 0; i < n; ++i) { out[i] = hist[r]; if (++r == size) r = 0; }
+    }
 }
 
 void VhsFxAudioProcessor::pullParams()
@@ -141,6 +198,14 @@ void VhsFxAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
 
     pullParams();
     engine.setParams (params);
+
+    const int latencyNow = computeLatency();
+    if (latencyNow != wantedLatency.load())
+    {
+        wantedLatency.store (latencyNow);
+        triggerAsyncUpdate();
+    }
+    pushBypassHistory (buffer, numIn, total);   // keeps bypass seamless when the host engages it
 
     // "Is the tape rolling?" — host transport or audible input.
     bool hostPlaying = false;

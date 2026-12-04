@@ -24,17 +24,20 @@ namespace ParamID
     inline constexpr const char* output      = "output";
 }
 
-class VhsFxAudioProcessor : public juce::AudioProcessor
+class VhsFxAudioProcessor : public juce::AudioProcessor,
+                            private juce::AsyncUpdater
 {
 public:
     VhsFxAudioProcessor();
-    ~VhsFxAudioProcessor() override = default;
+    ~VhsFxAudioProcessor() override { cancelPendingUpdate(); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
+    using AudioProcessor::processBlockBypassed;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -81,6 +84,20 @@ private:
     std::unique_ptr<juce::dsp::Oversampling<float>> oversampler;
     juce::AudioBuffer<float> work;
     int maxBlock = 512;
+
+    // ---- latency reporting --------------------------------------------
+    // Every tape generation delays the signal by vhs::TapeStage::kBaseDelaySec (the
+    // wow/flutter delay line), plus the oversampling filters. The total is reported to
+    // the host so it can line the track up; it changes with Generations, so updates are
+    // sent from the message thread via AsyncUpdater.
+    int computeLatency() const;
+    void handleAsyncUpdate() override;
+    std::atomic<int> wantedLatency { 0 };
+
+    // Delay line matching the reported latency, so host bypass stays in time.
+    void pushBypassHistory (const juce::AudioBuffer<float>& buffer, int numIn, int numSamples);
+    juce::AudioBuffer<float> bypassHistory;
+    int bypassWrite = 0;
     double sr = 44100.0;
     int currentProgram = 0;
     juce::String currentPresetName;

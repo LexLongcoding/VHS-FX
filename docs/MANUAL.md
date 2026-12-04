@@ -276,7 +276,7 @@ Add **Dropouts** for extra chaos.
 
 ## 9. Tips and Things to Know
 
-- **Delay and timing:** each generation delays the processed sound by about **12 ms**, so 120 ms at generation 10. This is the "tape path" that wow and flutter need in order to bend the pitch, and it **isn't reported to your DAW**. On tightly timed parts like drums or bass at high generation counts, nudge the track earlier, use your DAW's track delay setting, or put VHS FX on a send. (The plugin's small internal oversampling delay *is* reported and compensated automatically.)
+- **Delay and timing (automatic):** each generation passes the sound through a short "tape path" of about **12 ms**, which wow and flutter need in order to bend the pitch. That's 12 ms at generation 1, 36 ms at 3 and 120 ms at 10. VHS FX **reports this delay to your DAW**, and the DAW shifts the track earlier to compensate, so it stays in time with everything else. Because the delay depends on Generations, it changes when you turn that knob. Most DAWs adjust straight away; a few only re-sync after you stop and restart playback. When the DAW bypasses the plugin, the original sound is delayed by the same amount, so switching bypass on and off doesn't jump in time. Live monitoring through the plugin (for example while recording) will have this delay; use a low Generations setting while tracking, or monitor without the plugin.
 - **Generation changes are smooth** but take about a quarter of a second to settle. That's fine for automation, but don't expect instant jumps.
 - **Hi-Fi hiss in silence:** with Hi-Fi the hiss nearly disappears when nothing is playing. That's the noise reduction working, not a fault.
 - **Each generation is a different deck,** so two instances of VHS FX with the same settings sound the same, which is useful for keeping stereo pairs or recalls matched.
@@ -295,7 +295,7 @@ Add **Dropouts** for extra chaos.
 | Too dark, even at Generation 1 | Raise **Bandwidth** above 50%, use **SP**, or switch to **Hi-Fi**. |
 | Clicks or crackles I didn't want | Turn down **Dropouts** and **Tracking**. Both add random events on purpose. |
 | Hum / buzz | That's **Head Switch**. Turn it down to 0% to remove it. |
-| Out of time with other tracks | See "Delay and timing" in section 9. |
+| Out of time with other tracks | Make sure your DAW's plugin delay compensation is switched on (it usually is by default). If you just changed Generations, stop and restart playback. |
 | The window is too big or too small | Drag the bottom-right corner to resize. |
 
 ---
@@ -313,7 +313,7 @@ Add **Dropouts** for extra chaos.
 | Noise floor, generation 1 (default noise) | Linear ≈ −63 dBFS · Hi-Fi ≈ −83 dBFS |
 | Wow & flutter (defaults) | Linear ≈ ±0.10% · Hi-Fi ≈ ±0.02% |
 | Head-switch buzz | 59.94 Hz (NTSC field rate) |
-| Reported latency | Oversampling filter only (a few samples). The tape-path delay of about 12 ms per generation is not reported. |
+| Reported latency | About 12 ms per generation (tape path) plus the oversampling filter (a few samples), so roughly 12–120 ms. It updates automatically when Generations changes. |
 | Window | 1040 × 620, resizable from 70% to 150% |
 
 ---
