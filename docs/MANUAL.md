@@ -276,7 +276,7 @@ Add **Dropouts** for extra chaos.
 
 ## 9. Tips and Things to Know
 
-- **Delay and timing (automatic):** each generation passes the sound through a short "tape path" of about **12 ms**, which wow and flutter need in order to bend the pitch. That's 12 ms at generation 1, 36 ms at 3 and 120 ms at 10. VHS FX **reports this delay to your DAW**, and the DAW shifts the track earlier to compensate, so it stays in time with everything else. Because the delay depends on Generations, it changes when you turn that knob. Most DAWs adjust straight away; a few only re-sync after you stop and restart playback. When the DAW bypasses the plugin, the original sound is delayed by the same amount, so switching bypass on and off doesn't jump in time. Live monitoring through the plugin (for example while recording) will have this delay; use a low Generations setting while tracking, or monitor without the plugin.
+- **Delay and timing (automatic):** every generation runs the sound through a short "tape path" of about **12 ms**, which wow and flutter need in order to bend the pitch. VHS FX always pads the signal to the full ten-generation length (about **120 ms**), whatever Generations is set to, and **reports that fixed delay to your DAW**. The DAW shifts the track earlier to compensate, so it stays in time with everything else, and because the delay never changes you can turn or automate Generations during playback without the DAW having to re-sync. When the DAW bypasses the plugin, the original sound is delayed by the same amount, so switching bypass on and off doesn't jump in time. Live monitoring through the plugin (for example while recording) will hear this delay, so monitor without the plugin while tracking.
 - **Generation changes are smooth** but take about a quarter of a second to settle. That's fine for automation, but don't expect instant jumps.
 - **Hi-Fi hiss in silence:** with Hi-Fi the hiss nearly disappears when nothing is playing. That's the noise reduction working, not a fault.
 - **Each generation is a different deck,** so two instances of VHS FX with the same settings sound the same, which is useful for keeping stereo pairs or recalls matched.
@@ -295,7 +295,7 @@ Add **Dropouts** for extra chaos.
 | Too dark, even at Generation 1 | Raise **Bandwidth** above 50%, use **SP**, or switch to **Hi-Fi**. |
 | Clicks or crackles I didn't want | Turn down **Dropouts** and **Tracking**. Both add random events on purpose. |
 | Hum / buzz | That's **Head Switch**. Turn it down to 0% to remove it. |
-| Out of time with other tracks | Make sure your DAW's plugin delay compensation is switched on (it usually is by default). If you just changed Generations, stop and restart playback. |
+| Out of time with other tracks | Make sure your DAW's plugin delay compensation is switched on (it usually is by default). |
 | The window is too big or too small | Drag the bottom-right corner to resize. |
 
 ---

@@ -59,7 +59,7 @@ jobs:
           cp -R "$ART/VST3/VHS FX.vst3" "dist/$OUT/"
           if [[ -d "$ART/AU/VHS FX.component" ]]; then cp -R "$ART/AU/VHS FX.component" "dist/$OUT/"; fi
           if [[ -d "$ART/Standalone" ]]; then cp -R "$ART/Standalone/." "dist/$OUT/Standalone/"; fi
-          cp README.md docs/MANUAL.md "dist/$OUT/"
+          cp README.md docs/MANUAL.md docs/VHS-FX-Owners-Manual.pdf "dist/$OUT/"
           cd dist && cmake -E tar cf "$OUT.zip" --format=zip "$OUT"
           ls -la
 
@@ -79,6 +79,8 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Add the manual as its own download
+        run: cp docs/VHS-FX-Owners-Manual.pdf "dist/VHS-FX-${GITHUB_REF_NAME}-Owners-Manual.pdf"
       - uses: softprops/action-gh-release@v2
         with:
           name: VHS FX ${{ github.ref_name }}
@@ -94,6 +96,7 @@ jobs:
             | Windows (VST3 + Standalone) | `VHS-FX-${{ github.ref_name }}-Windows.zip` |
             | macOS, Intel & Apple Silicon (VST3 + AU + Standalone) | `VHS-FX-${{ github.ref_name }}-macOS.zip` |
             | Linux (VST3 + Standalone) | `VHS-FX-${{ github.ref_name }}-Linux.zip` |
+            | Owner's Manual (PDF, also inside every zip) | `VHS-FX-${{ github.ref_name }}-Owners-Manual.pdf` |
 
             ### Install
             Unzip and copy **VHS FX.vst3** to:
@@ -101,9 +104,11 @@ jobs:
             - **macOS:** `~/Library/Audio/Plug-Ins/VST3/` (AU: `~/Library/Audio/Plug-Ins/Components/`)
             - **Linux:** `~/.vst3/`
 
-            Then rescan plugins in your DAW. See the [Owner's Manual](https://github.com/${{ github.repository }}/blob/main/docs/MANUAL.md).
+            Then rescan plugins in your DAW. Every control is explained in the Owner's Manual PDF.
 
             **macOS note:** these builds aren't signed or notarized. If macOS blocks the plugin, run
             `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"VHS FX.vst3"`
             (and the same for the `.component`), then restart your DAW.
-          files: dist/*.zip
+          files: |
+            dist/*.zip
+            dist/*.pdf
