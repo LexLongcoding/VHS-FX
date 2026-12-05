@@ -539,8 +539,13 @@ public:
         for (int k = 0; k < kMaxGenerations; ++k)
             stages[(size_t) k].prepare (fs, 1000u + (uint32_t) k * 7919u);
 
+        // Constant-latency design: the output of generation k is padded by
+        // (kMax - k) stage delays, so every generation setting has the same total
+        // delay and the latency reported to the host never changes. (A latency
+        // change makes most DAWs rebuild delay compensation -> audio dropouts.)
         const int dryLen = (int) (TapeStage::kBaseDelaySec * fs * (kMaxGenerations + 1)) + 64;
         for (auto& d : dry) d.prepare (dryLen);
+        for (auto& pc : pad) for (auto& d : pc) d.prepare (dryLen);
         dcL.prepare (fs); dcR.prepare (fs);
 
         kFast  = onePoleCoef (fs, 0.02);
@@ -555,6 +560,7 @@ public:
     {
         for (auto& s : stages) s.reset();
         for (auto& d : dry) d.reset();
+        for (auto& pc : pad) for (auto& d : pc) d.reset();
         dcL.reset(); dcR.reset();
         widthRnd.reset (rng);
         gen = std::clamp (params.generations, 1.0f, (float) kMaxGenerations);
@@ -610,15 +616,33 @@ public:
                 for (int k = activeStages; k < nAct; ++k) stages[(size_t) k].reset();
             activeStages = nAct;
 
-            float loL = l, loR = r;
-            for (int k = 0; k < nAct; ++k)
+            for (int k = 0; k < kMaxGenerations; ++k)
             {
-                stages[(size_t) k].process (cur, l, r);
-                act = std::max (act, stages[(size_t) k].getLastEvent());
-                if (k + 1 == lo) { loL = l; loR = r; }
+                if (k < nAct)
+                {
+                    stages[(size_t) k].process (cur, l, r);
+                    act = std::max (act, stages[(size_t) k].getLastEvent());
+                    pad[(size_t) k][0].push (l);
+                    pad[(size_t) k][1].push (r);
+                }
+                else
+                {
+                    pad[(size_t) k][0].push (0.0f);
+                    pad[(size_t) k][1].push (0.0f);
+                }
             }
-            float wl = loL + frac * (l - loL);
-            float wr = loR + frac * (r - loR);
+
+            // output of generation g, padded to the fixed total delay
+            const float padLo = (float) (kMaxGenerations - lo) * baseDelay + kPadMin;
+            const float loL = pad[(size_t) (lo - 1)][0].read (padLo);
+            const float loR = pad[(size_t) (lo - 1)][1].read (padLo);
+            float wl = loL, wr = loR;
+            if (nAct > lo)
+            {
+                const float padHi = padLo - baseDelay;
+                wl += frac * (pad[(size_t) lo][0].read (padHi) - loL);
+                wr += frac * (pad[(size_t) lo][1].read (padHi) - loR);
+            }
 
             // stereo width + slow image wander
             const float w = width * (1.0f + cur.instability * 6.0f * widthRnd.next (rng));
@@ -626,8 +650,8 @@ public:
             wl = dcL.process (m + sd) * fadeGain;
             wr = dcR.process (m - sd) * fadeGain;
 
-            // latency-matched dry path
-            const float dd  = std::max (gen * baseDelay, 2.0f);
+            // latency-matched dry path (fixed delay, no pitch glide when Generations moves)
+            const float dd  = (float) kMaxGenerations * baseDelay + kPadMin;
             const float drl = dry[0].read (dd), drr = dry[1].read (dd);
 
             L[i] = (drl + mix * (wl - drl)) * outG;
@@ -638,6 +662,12 @@ public:
 
     float getActivity() const noexcept    { return activity; }
     float getGenerations() const noexcept { return gen; }
+
+    /** Fixed engine delay in samples (at the engine rate), independent of Generations. */
+    static double latencySamples (double sampleRate) noexcept
+    {
+        return (double) kMaxGenerations * (double) (TapeStage::kBaseDelaySec * (float) sampleRate) + kPadMin;
+    }
 
 private:
     void updateBlockTargets() noexcept
@@ -704,6 +734,8 @@ private:
     Params params;
     std::array<TapeStage, kMaxGenerations> stages;
     std::array<FracDelay, 2> dry;
+    std::array<std::array<FracDelay, 2>, kMaxGenerations> pad;   // per-generation latency padding
+    static constexpr float kPadMin = 2.0f;                        // FracDelay needs d >= 2
     DcBlocker dcL, dcR;
     Rng rng { 0xC0FFEEu };
     SmoothRandom widthRnd;

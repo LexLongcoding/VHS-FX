@@ -102,7 +102,7 @@ void VhsFxAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     oversampler->initProcessing ((size_t) maxBlock);
     // room for the largest possible latency (10 generations) plus margin
     const int maxLatency = juce::roundToInt (oversampler->getLatencyInSamples())
-                         + (int) std::ceil (vhs::TapeStage::kBaseDelaySec * vhs::kMaxGenerations * sampleRate) + 64;
+                         + (int) std::ceil (vhs::Engine::latencySamples (sampleRate * 2.0) / 2.0) + 64;
     bypassHistory.setSize (2, maxLatency + juce::jmax (maxBlock, 4096) * 2, false, true, false);
     bypassWrite = 0;
 
@@ -118,9 +118,10 @@ void VhsFxAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
 int VhsFxAudioProcessor::computeLatency() const
 {
-    const int gens = juce::jlimit (1, vhs::kMaxGenerations, juce::roundToInt (raw.generations->load()));
+    // Constant regardless of Generations: changing reported latency during playback
+    // makes hosts rebuild delay compensation, which glitches/drops audio.
     const double osLatency = oversampler != nullptr ? (double) oversampler->getLatencyInSamples() : 0.0;
-    return juce::roundToInt (osLatency + gens * vhs::TapeStage::kBaseDelaySec * sr);
+    return juce::roundToInt (osLatency + vhs::Engine::latencySamples (sr * 2.0) / 2.0);
 }
 
 void VhsFxAudioProcessor::handleAsyncUpdate()
@@ -199,12 +200,6 @@ void VhsFxAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     pullParams();
     engine.setParams (params);
 
-    const int latencyNow = computeLatency();
-    if (latencyNow != wantedLatency.load())
-    {
-        wantedLatency.store (latencyNow);
-        triggerAsyncUpdate();
-    }
     pushBypassHistory (buffer, numIn, total);   // keeps bypass seamless when the host engages it
 
     // "Is the tape rolling?" — host transport or audible input.

@@ -88,8 +88,8 @@ private:
     // ---- latency reporting --------------------------------------------
     // Every tape generation delays the signal by vhs::TapeStage::kBaseDelaySec (the
     // wow/flutter delay line), plus the oversampling filters. The total is reported to
-    // the host so it can line the track up; it changes with Generations, so updates are
-    // sent from the message thread via AsyncUpdater.
+    // the host so it can line the track up. The engine pads every generation setting to
+    // the 10-generation delay, so this value is constant and never changes mid-playback.
     int computeLatency() const;
     void handleAsyncUpdate() override;
     std::atomic<int> wantedLatency { 0 };
