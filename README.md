@@ -94,7 +94,7 @@ Measured with the test harness (88.2 kHz, default settings):
 
 Wow plus flutter at default settings: about ±0.10% for Linear and ±0.02% for Hi-Fi. CPU with all 10 generations, stereo, at the 2x rate: about 11x realtime on one core for Linear and about 7x for Hi-Fi.
 
-**Latency:** each generation adds about 12 ms of tape-path delay (12–120 ms in total). The plugin reports this to the DAW, which compensates automatically, and host bypass is delayed by the same amount so it stays in time.
+**Latency:** a fixed ~120 ms (the tape-path delay of all ten generations), the same at every Generations setting, so turning the knob during playback never makes the DAW re-sync. The plugin reports this to the DAW, which compensates automatically, and host bypass is delayed by the same amount so it stays in time.
 
 ---
 

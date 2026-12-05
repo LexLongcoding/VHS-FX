@@ -313,7 +313,7 @@ Add **Dropouts** for extra chaos.
 | Noise floor, generation 1 (default noise) | Linear ≈ −63 dBFS · Hi-Fi ≈ −83 dBFS |
 | Wow & flutter (defaults) | Linear ≈ ±0.10% · Hi-Fi ≈ ±0.02% |
 | Head-switch buzz | 59.94 Hz (NTSC field rate) |
-| Reported latency | About 12 ms per generation (tape path) plus the oversampling filter (a few samples), so roughly 12–120 ms. It updates automatically when Generations changes. |
+| Reported latency | A fixed ~120 ms (the tape path of all ten generations) plus the oversampling filter (a few samples). It is the same at every Generations setting, so moving the knob during playback doesn't make the DAW rebuild its delay compensation. |
 | Window | 1040 × 620, resizable from 70% to 150% |
 
 ---
